@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>FinVibes – Stock News Relevance Engine</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #0b1220;
+      color: #e5e7eb;
+    }
+    header {
+      padding: 16px 24px;
+      background: #020617;
+      border-bottom: 1px solid #1f2937;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+    header span {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+    .container {
+      padding: 16px 24px 40px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .section-title {
+      font-size: 16px;
+      margin: 16px 0 8px;
+      font-weight: 600;
+    }
+    .card {
+      background: #020617;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      border: 1px solid #111827;
+    }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #374151;
+      background: #020617;
+      color: #e5e7eb;
+    }
+    input[type="text"]::placeholder {
+      color: #6b7280;
+    }
+    button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .btn-primary {
+      background: #2563eb;
+      color: white;
+    }
+    .btn-secondary {
+      background: #111827;
+      color: #e5e7eb;
+    }
+    .watchlist-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #111827;
+      font-size: 12px;
+      margin-right: 4px;
+      margin-bottom: 4px;
+    }
+    .watchlist-badge span {
+      margin-left: 6px;
+      cursor: pointer;
+      color: #9ca3af;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .column-title {
+      font-size: 14px;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    .column-sub {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-bottom: 8px;
+    }
+    .news-item {
+      background: #020617;
+      border: 1px solid #111827;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .news-title {
+      font-size: 13px;
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+    .news-meta {
+      font-size: 11px;
+      color: #9ca3af;
+      display: flex;
+      justify-content: space-between;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      margin-right: 4px;
+    }
+    .pill-most {
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid #22c55e;
+      color: #bbf7d0;
+    }
+    .pill-relevant {
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid #3b82f6;
+      color: #bfdbfe;
+    }
+    .pill-least {
+      background: rgba(148, 163, 184, 0.15);
+      border: 1px solid #6b7280;
+      color: #e5e7eb;
+    }
+    .prediction-box {
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .prediction-ticker {
+      font-weight: 600;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    .prediction-label {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+    .bullish {
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid #22c55e;
+      color: #bbf7d0;
+    }
+    .bearish {
+      background: rgba(248, 113, 113, 0.15);
+      border: 1px solid #f97373;
+      color: #fecaca;
+    }
+    .neutral {
+      background: rgba(148, 163, 184, 0.15);
+      border: 1px solid #6b7280;
+      color: #e5e7eb;
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>FinVibes</h1>
+    <span>Stock news relevance & sentiment dashboard</span>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Watchlist + controls -->
+  <div class="card">
+    <div class="section-title">Watchlist</div>
+    <div class="input-row">
+      <input id="watchlistInput" type="text"
+             placeholder="Enter tickers, e.g. GMRINFRA, GRSE, APOLLOTYRE, GOLD" />
+      <button class="btn-primary" onclick="updateWatchlist()">Apply</button>
+      <button class="btn-secondary" onclick="resetWatchlist()">Clear</button>
+    </div>
+    <div id="watchlistBadges"></div>
+  </div>
+
+  <!-- Predictions -->
+  <div class="card">
+    <div class="section-title">News-based short-term view</div>
+    <div id="predictionBox" class="prediction-box">
+      Add tickers above to see sentiment-based views.
+    </div>
+  </div>
+
+  <!-- News relevance grid -->
+  <div class="card">
+    <div class="section-title">News relevance buckets</div>
+    <div class="grid">
+      <div>
+        <div class="column-title">Most Relevant</div>
+        <div class="column-sub">High impact, fresh, directly linked to your tickers.</div>
+        <div id="mostRelevantCol"></div>
+      </div>
+      <div>
+        <div class="column-title">Relevant</div>
+        <div class="column-sub">Useful context, moderate impact.</div>
+        <div id="relevantCol"></div>
+      </div>
+      <div>
+        <div class="column-title">Least Relevant</div>
+        <div class="column-sub">Background noise, broader market chatter.</div>
+        <div id="leastRelevantCol"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Dummy news data for demo. Replace with real API data later.
+  const dummyArticles = [
+    {
+      id: 1,
+      title: "GMR Power wins large airport infra order; guidance raised for FY26",
+      description: "Management upgrades revenue guidance and announces capex for expansion.",
+      tickers: ["GMRINFRA"],
+      source: "MoneyControl",
+      publishedAt: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
+    },
+    {
+      id: 2,
+      title: "Defence stocks rally as govt announces new procurement policy",
+      description: "Policy expected to benefit shipbuilders and defence PSU companies.",
+      tickers: ["GRSE", "HAL"],
+      source: "Economic Times",
+      publishedAt: new Date(Date.now() - 26 * 60 * 60 * 1000), // 26 hours ago
+    },
+    {
+      id: 3,
+      title: "Tyre sector faces margin pressure due to rising rubber costs",
+      description: "Analysts warn of near-term margin headwinds for tyre manufacturers.",
+      tickers: ["APOLLOTYRE", "MRF"],
+      source: "Business Standard",
+      publishedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000), // 4 days ago
+    },
+    {
+      id: 4,
+      title: "Gold ETFs see strong inflows as investors hedge against volatility",
+      description: "Safe-haven buying boosts gold prices; ETF AUM hits record levels.",
+      tickers: ["GOLDBEES"],
+      source: "LiveMint",
+      publishedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000), // 8 days ago
+    },
+    {
+      id: 5,
+      title: "Nifty hits new high led by banks and IT; broader market mixed",
+      description: "Profit booking seen in some midcap names after strong rally.",
+      tickers: ["NIFTY"],
+      source: "CNBC TV18",
+      publishedAt: new Date(Date.now() - 5 * 60 * 60 * 1000), // 5 hours ago
+    },
+  ];
+
+  let watchlist = [];
+
+  function parseWatchlistInput() {
+    const raw = document.getElementById("watchlistInput").value || "";
+    return raw
+      .split(",")
+      .map(t => t.trim().toUpperCase())
+      .filter(t => t.length > 0);
+  }
+
+  function updateWatchlist() {
+    watchlist = parseWatchlistInput();
+    renderWatchlistBadges();
+    processArticles();
+  }
+
+  function resetWatchlist() {
+    watchlist = [];
+    document.getElementById("watchlistInput").value = "";
+    renderWatchlistBadges();
+    processArticles();
+  }
+
+  function removeTicker(ticker) {
+    watchlist = watchlist.filter(t => t !== ticker);
+    document.getElementById("watchlistInput").value = watchlist.join(", ");
+    renderWatchlistBadges();
+    processArticles();
+  }
+
+  function renderWatchlistBadges() {
+    const container = document.getElementById("watchlistBadges");
+    container.innerHTML = "";
+    watchlist.forEach(t => {
+      const div = document.createElement("div");
+      div.className = "watchlist-badge";
+      div.textContent = t;
+      const span = document.createElement("span");
+      span.textContent = "×";
+      span.onclick = () => removeTicker(t);
+      div.appendChild(span);
+      container.appendChild(div);
+    });
+    if (watchlist.length === 0) {
+      container.textContent = "No tickers selected.";
+    }
+  }
+
+  function hoursDiff(date) {
+    const now = new Date();
+    return (now - date) / (1000 * 60 * 60);
+  }
+
+  function computeRelevanceScore(article, ticker) {
+    const title = article.title.toUpperCase();
+    const desc = (article.description || "").toUpperCase();
+    const full = title + " " + desc;
+    const tickerUpper = ticker.toUpperCase();
+
+    let score = 0;
+
+    // Ticker match
+    if (title.includes(tickerUpper) || desc.includes(tickerUpper) ||
+        (article.tickers || []).map(t => t.toUpperCase()).includes(tickerUpper)) {
+      score += 40;
+    }
+
+    // Very rough "company name" proxy: if ticker (or part) appears in a normal way
+    // (In a real system, map tickers to proper company names.)
+    if (full.includes(tickerUpper)) {
+      score += 25;
+    }
+
+    const keywords = [
+      "EARNINGS", "RESULTS", "GUIDANCE", "ORDER", "CONTRACT",
+      "MERGER", "ACQUISITION", "DEBT", "DEFAULT", "DOWNGRADE",
+      "UPGRADE", "DIVIDEND", "BUYBACK", "REGULATION"
+    ];
+    keywords.forEach(k => {
+      if (full.includes(k)) score += 20;
+    });
+
+    const h = hoursDiff(article.publishedAt);
+    if (h <= 6) score += 25;
+    else if (h <= 24) score += 15;
+    else if (h <= 72) score += 8;
+    else if (h <= 168) score += 3;
+
+    return score;
+  }
+
+  function classifyRelevance(score) {
+    if (score >= 60) return "most";
+    if (score >= 30) return "relevant";
+    return "least";
+  }
+
+  function analyzeSentimentForTicker(ticker, scoredArticles) {
+    const positiveWords = [
+      "BEAT", "STRONG", "RECORD", "PROFIT", "GROWTH",
+      "UPGRADE", "BUY", "OUTPERFORM", "RALLY"
+    ];
+    const negativeWords = [
+      "MISS", "WEAK", "LOSS", "DOWNGRADE", "SELL",
+      "DEFAULT", "FRAUD", "PROBE", "PRESSURE"
+    ];
+
+    let pos = 0;
+    let neg = 0;
+    let mostCount = 0;
+
+    scoredArticles.forEach(sa => {
+      const text = (sa.article.title + " " + sa.article.description).toUpperCase();
+      if (sa.bucket === "most") mostCount++;
+      positiveWords.forEach(w => {
+        if (text.includes(w)) pos++;
+      });
+      negativeWords.forEach(w => {
+        if (text.includes(w)) neg++;
+      });
+    });
+
+    let label = "neutral";
+    let message = "News flow is mixed or not clearly directional. Wait for price action to confirm.";
+
+    if (pos > neg + 1 && mostCount >= 1) {
+      label = "bullish";
+      message = "News flow is skewed positive with at least one high-impact article. Short-term bias: bullish (no guarantees).";
+    } else if (neg > pos + 1) {
+      label = "bearish";
+      message = "News flow is skewed negative. Short-term bias: cautious/bearish (manage risk tightly).";
+    }
+
+    return { label, message, pos, neg, mostCount };
+  }
+
+  function processArticles() {
+    const mostCol = document.getElementById("mostRelevantCol");
+    const relCol = document.getElementById("relevantCol");
+    const leastCol = document.getElementById("leastRelevantCol");
+    const predictionBox = document.getElementById("predictionBox");
+
+    mostCol.innerHTML = "";
+    relCol.innerHTML = "";
+    leastCol.innerHTML = "";
+
+    if (watchlist.length === 0) {
+      mostCol.textContent = "Add tickers to see targeted news.";
+      relCol.textContent = "Add tickers to see targeted news.";
+      leastCol.textContent = "Add tickers to see targeted news.";
+      predictionBox.textContent = "Add tickers above to see sentiment-based views.";
+      return;
+    }
+
+    const perTicker = {};
+
+    dummyArticles.forEach(article => {
+      watchlist.forEach(ticker => {
+        const score = computeRelevanceScore(article, ticker);
+        const bucket = classifyRelevance(score);
+        if (!perTicker[ticker]) perTicker[ticker] = [];
+        perTicker[ticker].push({ article, score, bucket });
+      });
+    });
+
+    // Render news buckets (aggregated)
+    Object.keys(perTicker).forEach(ticker => {
+      perTicker[ticker].forEach(item => {
+        const article = item.article;
+        const div = document.createElement("div");
+        div.className = "news-item";
+        const title = document.createElement("div");
+        title.className = "news-title";
+        title.textContent = article.title;
+        const meta = document.createElement("div");
+        meta.className = "news-meta";
+        const left = document.createElement("div");
+        left.textContent = `${article.source} • ${article.publishedAt.toLocaleString()}`;
+        const right = document.createElement("div");
+        right.textContent = `${ticker} • score ${item.score}`;
+        meta.appendChild(left);
+        meta.appendChild(right);
+
+        const pill = document.createElement("span");
+        if (item.bucket === "most") {
+          pill.className = "pill pill-most";
+          pill.textContent = "Most Relevant";
+        } else if (item.bucket === "relevant") {
+          pill.className = "pill pill-relevant";
+          pill.textContent = "Relevant";
+        } else {
+          pill.className = "pill pill-least";
+          pill.textContent = "Least Relevant";
+        }
+
+        div.appendChild(title);
+        div.appendChild(pill);
+        div.appendChild(meta);
+
+        if (item.bucket === "most") mostCol.appendChild(div);
+        else if (item.bucket === "relevant") relCol.appendChild(div);
+        else leastCol.appendChild(div);
+      });
+    });
+
+    // Render predictions
+    predictionBox.innerHTML = "";
+    Object.keys(perTicker).forEach(ticker => {
+      const analysis = analyzeSentimentForTicker(ticker, perTicker[ticker]);
+      const wrap = document.createElement("div");
+
+      const head = document.createElement("div");
+      head.className = "prediction-ticker";
+      head.textContent = ticker;
+
+      const label = document.createElement("span");
+      label.className = "prediction-label " + analysis.label;
+      if (analysis.label === "bullish") label.textContent = "Bullish bias";
+      else if (analysis.label === "bearish") label.textContent = "Bearish bias";
+      else label.textContent = "Neutral";
+
+      head.appendChild(label);
+      wrap.appendChild(head);
+
+      const text = document.createElement("div");
+      text.style.fontSize = "12px";
+      text.style.color = "#9ca3af";
+      text.textContent =
+        analysis.message +
+        ` (Pos words: ${analysis.pos}, Neg words: ${analysis.neg}, High-impact news: ${analysis.mostCount})`;
+      wrap.appendChild(text);
+
+      predictionBox.appendChild(wrap);
+    });
+  }
+
+  // Initial render
+  renderWatchlistBadges();
+  processArticles();
+</script>
+</body>
+</html>
